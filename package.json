@@ -1,0 +1,29 @@
+{
+  "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/league-spartan": "^5.3.1",
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "gsap": "^3.15.1",
+    "lucide": "^1.96.0",
+    "three": "^0.188.0"
+  },
+  "name": "ubeba-storefront",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/static-routes.mjs",
+    "preview": "vite preview",
+    "test": "playwright test"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "private": true,
+  "version": "1.0.0",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

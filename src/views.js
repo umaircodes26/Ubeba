@@ -142,7 +142,7 @@ export function homePage() {
       </div>
       <div class="hero-visual-shell">
         <div class="hero-visual" data-scene="hero-latte">
-          <img class="hero-poster" src="${asset('home.webp')}" alt="Ubeba ube powder beside an iced purple ube latte" fetchpriority="high" width="827" height="1000">
+          <img class="hero-poster" data-src="${asset('home.webp')}" alt="Ubeba ube powder beside an iced purple ube latte" fetchpriority="high" width="827" height="1000">
           <div class="scene-mount"></div>
         </div>
       </div>

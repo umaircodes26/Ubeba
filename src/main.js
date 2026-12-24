@@ -42,6 +42,7 @@ import {
   updateState,
 } from './store.js';
 import { policies, recipes, resolveRoutePath, routes } from './routes.js';
+import { mountHero } from './hero.js';
 import { mountLatteVideo } from './latte-video.js';
 import {
   asset,
@@ -198,8 +199,10 @@ function render({ focus = false, scroll = false, focusSelector } = {}) {
   else if (focus)
     (main.querySelector('h1') || main).focus({ preventScroll: true });
   const disposeVideo = mountLatteVideo(main, motionPreference);
+  const disposeHero = mountHero(main);
   let disposeMotion = () => {};
   cleanup = () => {
+    disposeHero();
     disposeVideo();
     disposeMotion();
   };

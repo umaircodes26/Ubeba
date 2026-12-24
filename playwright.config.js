@@ -2,6 +2,8 @@
 import { defineConfig } from '@playwright/test';
 
 const installedChrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const externalServer = process.env.PLAYWRIGHT_BASE_URL;
+const baseURL = externalServer || 'http://127.0.0.1:4173';
 const executablePath =
   process.env.CHROME_PATH ||
   (process.platform === 'win32' && existsSync(installedChrome)
@@ -14,7 +16,7 @@ export default defineConfig({
   timeout: 90000,
   expect: { timeout: 8000 },
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL,
     browserName: 'chromium',
     actionTimeout: 12000,
     launchOptions: {
@@ -44,9 +46,9 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
+  webServer: externalServer ? undefined : {
     command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
 });

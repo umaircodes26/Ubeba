@@ -1,0 +1,24 @@
+services:
+  site:
+    build:
+      context: .
+      target: site
+    ports:
+      - "127.0.0.1:4173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  tests:
+    build:
+      context: .
+      target: tests
+    init: true
+    shm_size: 1gb
+    environment:
+      PLAYWRIGHT_BASE_URL: http://site
+    depends_on:
+      site:
+        condition: service_healthy
+    profiles: [test]

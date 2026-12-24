@@ -541,7 +541,7 @@ function makeLatte(root, capture, iceCapture) {
   return { animate, glass, glassOptics, iceGroup, ice };
 }
 
-export async function mountScene(element, kind) {
+export async function mountScene(element, kind, { onUnavailable } = {}) {
   const hero = kind === 'hero-latte';
   const pouch = kind === 'pouch';
   const mount = element.querySelector('.scene-mount');
@@ -741,7 +741,10 @@ export async function mountScene(element, kind) {
       latte.glass.visible = true;
     }
     renderer.render(scene, camera);
-    element.classList.add('is-live');
+    if (!element.classList.contains('is-live')) {
+      element.classList.remove('is-fallback');
+      element.classList.add('is-live');
+    }
     resume();
   }
   const observer = new IntersectionObserver(([entry]) => {
@@ -790,6 +793,7 @@ export async function mountScene(element, kind) {
       event.preventDefault();
       stop();
       element.classList.remove('is-live');
+      onUnavailable?.();
     },
     eventOptions,
   );

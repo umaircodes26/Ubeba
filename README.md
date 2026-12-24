@@ -30,6 +30,14 @@ npm test
 
 The suite runs against the production build at `127.0.0.1:4173`. It uses installed Chrome automatically at the standard Windows location when present. Set `CHROME_PATH` to use another Chrome executable. Tests cover the full public route inventory and key shopping flows at desktop, laptop, tablet and mobile sizes. The desktop 3D test uses Chromium’s software WebGL renderer, and the suite exercises reduced-motion and mobile fallbacks.
 
+With Docker Desktop running, use Compose to build the static site, serve it with Nginx, and run the same Playwright suite in a container.
+
+```sh
+docker compose --profile test up --build --abort-on-container-exit --exit-code-from tests
+```
+
+To inspect the site in a local browser, run `docker compose up --build site` and open `http://127.0.0.1:4173`.
+
 ## Demo behaviour
 
 | Feature | Behaviour |

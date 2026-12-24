@@ -3,6 +3,7 @@ import { policies, recipes, routes } from '../src/routes.js';
 
 test('every public route and its local assets render without browser errors', async ({
   page,
+  baseURL,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const failures = [];
@@ -43,7 +44,7 @@ test('every public route and its local assets render without browser errors', as
   }
   for (const href of hrefs) {
     const url = new URL(href);
-    if (url.origin !== 'http://127.0.0.1:4173') continue;
+    if (url.origin !== new URL(baseURL).origin) continue;
     expect(Object.hasOwn(routes, url.pathname.replace(/\/$/, '') || '/')).toBe(
       true,
     );
@@ -230,6 +231,58 @@ test('navigation, recipe filters, FAQ, policy links, and contact', async ({
   }
 });
 
+test('hero refresh keeps the frame reserved and never shows the photo on WebGL', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'mobile', 'Mobile uses the photo fallback');
+  await page.goto('/');
+  const hero = page.locator('[data-scene="hero-latte"]');
+  await expect(hero).toHaveClass(/is-live/, { timeout: 24000 });
+
+  const photographRequests = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/home.webp')) photographRequests.push(request.url());
+  });
+  let releaseScene;
+  const heldScene = new Promise((resolve) => { releaseScene = resolve; });
+  await page.route(/\/assets\/scenes-[^/]+\.js$/, async (route) => {
+    await heldScene;
+    await route.continue();
+  });
+  let pendingFrame;
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(hero).toBeVisible();
+    await expect(hero.locator('.hero-poster')).toBeHidden();
+    await expect(hero.locator('canvas')).toHaveCount(0);
+    pendingFrame = await hero.boundingBox();
+  } finally {
+    releaseScene();
+  }
+
+  await expect(hero).toHaveClass(/is-live/, { timeout: 24000 });
+  await expect(hero.locator('canvas')).toBeVisible();
+  await expect(hero.locator('.hero-poster')).toBeHidden();
+  expect(await hero.boundingBox()).toEqual(pendingFrame);
+  expect(photographRequests).toEqual([]);
+});
+
+test('hero shows its photo when WebGL cannot initialize', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The fallback is viewport-independent');
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind === 'webgl2' ? null : getContext.call(this, kind, ...args);
+    };
+  });
+  await page.goto('/');
+  const hero = page.locator('[data-scene="hero-latte"]');
+  await expect(hero).toHaveClass(/is-fallback/);
+  await expect(hero.locator('.hero-poster')).toBeVisible();
+  await expect(hero.locator('canvas')).toHaveCount(0);
+});
+
 test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   page,
 }, info) => {
@@ -256,6 +309,9 @@ test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   }
 
   const video = page.locator('[data-latte-video]');
+  const featurePouch = page.locator('.feature [data-scene="pouch"]');
+  await expect(featurePouch.locator('canvas')).toHaveCount(0);
+  await expect(featurePouch.locator('img')).toHaveAttribute('loading', 'lazy');
   expect(mediaRequests).toHaveLength(0);
   if ((await video.boundingBox()).y >= page.viewportSize().height) {
     expect(await video.getAttribute('src')).toBeNull();
@@ -265,8 +321,9 @@ test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   expect(mediaRequests).toHaveLength(0);
   await page.getByRole('button', { name: 'Swirl', exact: true }).click();
   await expect(video).toHaveAttribute('data-step', '3');
-  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThanOrEqual(9);
-  await expect.poll(() => video.evaluate((item) => item.paused)).toBe(false);
+  // Playback can reach the end of this short chapter before the next assertion.
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThan(9);
+  await expect.poll(() => video.evaluate((item) => item.readyState)).toBeGreaterThanOrEqual(2);
   expect(mediaRequests.length).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
@@ -278,6 +335,10 @@ test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   }
 
   if (!mobile) {
+    await page.locator('.feature-band').evaluate((section) => {
+      section.scrollIntoView({ behavior: 'instant' });
+    });
+    await expect(featurePouch).toHaveClass(/is-live/, { timeout: 18000 });
     await page.goto('/our-ube/natural-ube-powder');
     const product = page.locator('[data-scene="pouch"]');
     await expect(product).toHaveClass(/is-live/, { timeout: 18000 });

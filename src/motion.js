@@ -83,10 +83,7 @@ export function enhanceMotion(main) {
           { rootMargin: '160px' },
         );
 
-        main.querySelectorAll('[data-scene]').forEach((element) => {
-          if (element.dataset.scene === 'hero-latte') mountTarget(element);
-          else lazy.observe(element);
-        });
+        main.querySelectorAll('[data-scene="pouch"]').forEach((element) => lazy.observe(element));
 
         return () => {
           stopped = true;

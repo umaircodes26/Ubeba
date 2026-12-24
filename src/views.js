@@ -156,8 +156,11 @@ export function homePage() {
     </div>
     <div class="ritual-layout wrap">
       <div class="ritual-visual">
-        <video class="ritual-video" controls playsinline preload="none" width="720" height="600"
-          aria-label="How to make an iced ube latte" data-latte-video></video>
+        <div class="ritual-video-frame">
+          <video class="ritual-video" autoplay loop muted playsinline preload="none" width="720" height="600"
+            aria-label="How to make an iced ube latte" data-latte-video></video>
+          <button class="ritual-playback" type="button" aria-label="Play Ube latte video" data-latte-playback></button>
+        </div>
         <div class="ritual-controls" aria-label="Latte preparation steps">${ritual.map(([name], index) => `<button type="button" data-action="stage" data-step="${index}" aria-pressed="${index === 0}">${name}</button>`).join('')}</div>
       </div>
       <div class="ritual-steps">${ritual

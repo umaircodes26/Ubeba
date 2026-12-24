@@ -662,6 +662,21 @@ svg {
   border-radius: 20px;
   background: radial-gradient(ellipse at 50% 48%, #ebd5f7, #d2b2e5);
 }
+.ritual-video-frame {
+  position: relative;
+}
+.ritual-playback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+}
+.ritual-playback:focus-visible {
+  outline-offset: -4px;
+}
 .ritual-video {
   display: block;
   width: 100%;

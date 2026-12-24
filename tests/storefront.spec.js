@@ -312,19 +312,30 @@ test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   const featurePouch = page.locator('.feature [data-scene="pouch"]');
   await expect(featurePouch.locator('canvas')).toHaveCount(0);
   await expect(featurePouch.locator('img')).toHaveAttribute('loading', 'lazy');
-  expect(mediaRequests).toHaveLength(0);
   if ((await video.boundingBox()).y >= page.viewportSize().height) {
+    expect(mediaRequests).toHaveLength(0);
     expect(await video.getAttribute('src')).toBeNull();
   }
+  await expect(video).toHaveJSProperty('autoplay', true);
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect(video).toHaveJSProperty('loop', true);
+  await expect(video).toHaveJSProperty('playsInline', true);
+  await expect(video).toHaveJSProperty('controls', false);
   await page.getByRole('link', { name: 'Make an ube latte' }).click();
   await expect(video).toHaveAttribute('src', /ube-latte-preparation\.mp4$/);
-  expect(mediaRequests).toHaveLength(0);
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThan(0);
+  expect(mediaRequests.length).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'Pause Ube latte video' }).click();
+  await expect(video).toHaveJSProperty('paused', true);
+  await video.evaluate((item) => { item.currentTime = item.duration - 0.2; });
+  await page.getByRole('button', { name: 'Play Ube latte video' }).click();
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeLessThan(2.5);
+
   await page.getByRole('button', { name: 'Swirl', exact: true }).click();
   await expect(video).toHaveAttribute('data-step', '3');
-  // Playback can reach the end of this short chapter before the next assertion.
-  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThan(9);
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThanOrEqual(9);
   await expect.poll(() => video.evaluate((item) => item.readyState)).toBeGreaterThanOrEqual(2);
-  expect(mediaRequests.length).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Milk', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -353,10 +364,14 @@ test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#ritual');
-  await page.getByRole('button', { name: 'Ube', exact: true }).click();
-  await expect(video).toHaveAttribute('data-step', '2');
-  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBe(6);
-  expect(await video.evaluate((item) => item.paused)).toBe(true);
+  await expect(video).toHaveJSProperty('autoplay', false);
+  for (const [chapter, time] of [['Ice', 0], ['Milk', 3], ['Ube', 6], ['Swirl', 9]]) {
+    const button = page.getByRole('button', { name: chapter, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => video.evaluate((item) => item.currentTime)).toBe(time);
+    await expect(video).toHaveJSProperty('paused', true);
+  }
   expect(errors).toEqual([]);
 });
 

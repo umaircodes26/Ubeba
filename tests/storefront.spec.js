@@ -230,65 +230,87 @@ test('navigation, recipe filters, FAQ, policy links, and contact', async ({
   }
 });
 
-test('scroll choreography and 3D interaction with reduced-motion fallback', async ({
+test('hero and pouch 3D, lazy video chapters, and reduced motion', async ({
   page,
 }, info) => {
   const mobile = info.project.name === 'mobile';
   const errors = [];
+  const mediaRequests = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  page.on('request', (request) => {
+    if (request.url().endsWith('/ube-latte-preparation.mp4')) mediaRequests.push(request);
+  });
+
   await page.goto('/');
   const hero = page.locator('[data-scene="hero-latte"]');
+  await expect(hero.locator('.hero-poster')).toHaveAttribute('fetchpriority', 'high');
   if (mobile) {
     await expect(hero.locator('canvas')).toHaveCount(0);
-    await expect(hero.locator('img.hero-poster')).toBeVisible();
+    await expect(hero.locator('.hero-poster')).toBeVisible();
   } else {
     await expect(hero).toHaveClass(/is-live/, { timeout: 24000 });
     await expect(hero.locator('canvas')).toBeVisible();
   }
+
+  const video = page.locator('[data-latte-video]');
+  expect(mediaRequests).toHaveLength(0);
+  if ((await video.boundingBox()).y >= page.viewportSize().height) {
+    expect(await video.getAttribute('src')).toBeNull();
+  }
   await page.getByRole('link', { name: 'Make an ube latte' }).click();
-  const stage = page.locator('[data-scene="latte"]');
-  if (!mobile) {
-    await expect(stage).toHaveClass(/is-live/, { timeout: 18000 });
-    const canvas = stage.locator('canvas');
-    const box = await canvas.boundingBox();
-    expect(box.width).toBeGreaterThan(250);
-    await page.mouse.move(
-      box.x + box.width / 2,
-      box.y + Math.min(180, box.height / 2),
-    );
-    await page.mouse.down();
-    await page.mouse.move(
-      box.x + box.width / 2 + 75,
-      box.y + Math.min(180, box.height / 2) + 12,
-      { steps: 6 },
-    );
-    await page.mouse.up();
-  } else await expect(stage.locator('canvas')).toHaveCount(0);
+  await expect(video).toHaveAttribute('src', /ube-latte-preparation\.mp4$/);
+  expect(mediaRequests).toHaveLength(0);
   await page.getByRole('button', { name: 'Swirl', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Swirl', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(stage).toHaveAttribute('data-step', '3');
+  await expect(video).toHaveAttribute('data-step', '3');
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeGreaterThanOrEqual(9);
+  await expect.poll(() => video.evaluate((item) => item.paused)).toBe(false);
+  expect(mediaRequests.length).toBeGreaterThan(0);
+
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Milk', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Milk', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBeLessThan(6);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  if (await video.evaluate((item) => item.getBoundingClientRect().top >= innerHeight)) {
+    await expect.poll(() => video.evaluate((item) => item.paused)).toBe(true);
+  }
+
   if (!mobile) {
     await page.goto('/our-ube/natural-ube-powder');
     const product = page.locator('[data-scene="pouch"]');
     await expect(product).toHaveClass(/is-live/, { timeout: 18000 });
-    const canvas = product.locator('canvas');
-    await expect(canvas).toBeVisible();
     const rotator = product.getByRole('group', { name: /Rotatable ube pouch/ });
     await rotator.focus();
     await expect(rotator).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(canvas).toHaveCount(0);
+    await expect(product.locator('canvas')).toHaveCount(0);
     await expect(product.locator('.scene-poster')).toBeVisible();
   }
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#ritual');
+  await page.getByRole('button', { name: 'Ube', exact: true }).click();
+  await expect(video).toHaveAttribute('data-step', '2');
+  await expect.poll(() => video.evaluate((item) => item.currentTime)).toBe(6);
+  expect(await video.evaluate((item) => item.paused)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('primary navigation and More menu', async ({ page }, info) => {
+  await page.goto('/');
+  if (info.project.name === 'mobile') {
+    await page.getByRole('button', { name: 'Open menu' }).click();
+  }
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link')).toHaveText(['Home', 'Our Ube', 'Recipes', 'Gift Card', 'Wholesale']);
+  await nav.getByText('More', { exact: true }).click();
+  await expect(nav.getByRole('link', { name: 'Our Story' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(nav.getByRole('link', { name: 'Our Story' })).toHaveCount(0);
+  await nav.getByText('More', { exact: true }).click();
+  await nav.getByRole('link', { name: 'Our Story' }).click();
+  await expect(page).toHaveURL(/\/our-story$/);
 });

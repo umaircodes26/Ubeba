@@ -1,4 +1,5 @@
 import '@fontsource-variable/fredoka/wght.css';
+import '@fontsource-variable/league-spartan/wght.css';
 import '@fontsource-variable/outfit/wght.css';
 import '@fontsource-variable/plus-jakarta-sans/wght.css';
 
@@ -41,6 +42,7 @@ import {
   updateState,
 } from './store.js';
 import { policies, recipes, resolveRoutePath, routes } from './routes.js';
+import { mountLatteVideo } from './latte-video.js';
 import {
   asset,
   contactPage,
@@ -97,6 +99,8 @@ app.innerHTML = `${header()}<main id="main-content" tabindex="-1"></main>${foote
 const main = document.querySelector('main');
 const toast = document.querySelector('.toast');
 const menu = document.querySelector('.menu-toggle');
+const more = document.querySelector('.nav-more');
+const progressBar = document.querySelector('.page-progress');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const mobileMenu = matchMedia('(max-width: 760px)');
 let cleanup = () => {};
@@ -104,9 +108,23 @@ let activeRender = 0;
 let toastTimeout;
 
 const useHashRouting = location.protocol === 'file:';
+const basePath = import.meta.env.BASE_URL.slice(0, -1);
+const publicPath = (path) => basePath + path;
+const localPath = (path) =>
+  basePath && (path === basePath || path.startsWith(basePath + '/'))
+    ? path.slice(basePath.length) || '/'
+    : path;
+
+function applyBase(container) {
+  if (!basePath) return;
+  for (const link of container.querySelectorAll('a[href^="/"]:not([href^="//"])')) {
+    link.setAttribute('href', publicPath(link.getAttribute('href')));
+  }
+}
+applyBase(app);
 
 function getPath() {
-  return resolveRoutePath(location.pathname, location.hash);
+  return resolveRoutePath(localPath(location.pathname), location.hash);
 }
 function getQueryParams() {
   if (location.hash.startsWith('#/') && location.hash.includes('?')) {
@@ -139,12 +157,13 @@ function setMenu(open) {
   menu.setAttribute('aria-expanded', String(open));
   menu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   document.querySelector('.navigation').classList.toggle('menu-open', open);
+  if (!open) more.open = false;
 }
 function updateHeader() {
   document.querySelector('[data-count]').textContent = cartCount();
   document.querySelectorAll('#main-nav a').forEach((link) => {
     const path = getPath();
-    const href = link.getAttribute('href');
+    const href = localPath(link.getAttribute('href'));
     if (path === href || path.startsWith(href + '/'))
       link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -159,9 +178,13 @@ function render({ focus = false, scroll = false, focusSelector } = {}) {
   main.innerHTML = view
     ? view(getQueryParams())
     : `<section class="page wrap">${intro('404', 'Page not found.')}${cta('/', 'Go to the homepage')}</section>`;
-  main.classList.remove('page-enter');
-  void main.offsetWidth;
-  main.classList.add('page-enter');
+  applyBase(main);
+  if (token > 1 && !motionPreference.matches) {
+    main.animate([{ opacity: 0.86 }, { opacity: 1 }], {
+      duration: 240,
+      easing: 'ease-out',
+    });
+  }
   document.title =
     path === '/'
       ? 'Ubeba · Ube Powder for Lattes, Baking & Daily Glow'
@@ -174,10 +197,16 @@ function render({ focus = false, scroll = false, focusSelector } = {}) {
     main.querySelector(focusSelector)?.focus({ preventScroll: true });
   else if (focus)
     (main.querySelector('h1') || main).focus({ preventScroll: true });
+  const disposeVideo = mountLatteVideo(main, motionPreference);
+  let disposeMotion = () => {};
+  cleanup = () => {
+    disposeVideo();
+    disposeMotion();
+  };
   if (main.querySelector('[data-scene],[data-reveal]')) {
     import('./motion.js')
       .then(({ enhanceMotion }) => {
-        if (token === activeRender) cleanup = enhanceMotion(main);
+        if (token === activeRender) disposeMotion = enhanceMotion(main);
       })
       .catch(() => {});
   }
@@ -195,7 +224,7 @@ function navigate(href) {
     render({ focus: true, scroll: true });
     return;
   }
-  const next = new URL(href, location.href);
+  const next = new URL(href.startsWith('/') ? publicPath(href) : href, location.href);
   if (useHashRouting) {
     const targetHash = '#' + next.pathname + next.search;
     if (location.hash === targetHash) {
@@ -298,31 +327,9 @@ const actions = {
     });
   },
   stage: (button) => {
-    const step = Number(button.dataset.step);
-    if (
-      !main.dispatchEvent(
-        new CustomEvent('ubeba:recipe-step', {
-          detail: step,
-          cancelable: true,
-        }),
-      )
-    )
-      return;
-    main
-      .querySelectorAll('[data-action="stage"]')
-      .forEach((item) =>
-        item.setAttribute('aria-pressed', String(item === button)),
-      );
-    main
-      .querySelector(`[data-ritual-step="${button.dataset.step}"]`)
-      ?.scrollIntoView({
-        block:
-          main.querySelector('.ritual-visual')?.getBoundingClientRect().width <
-            550 && matchMedia('(max-width: 760px)').matches
-            ? 'end'
-            : 'center',
-        behavior: motionPreference.matches ? 'instant' : 'smooth',
-      });
+    main.dispatchEvent(new CustomEvent('ubeba:recipe-step', {
+      detail: Number(button.dataset.step),
+    }));
   },
   signin: () => {
     updateState((current) => ({ ...current, account: true }));
@@ -343,6 +350,7 @@ const actions = {
 };
 
 document.addEventListener('click', (event) => {
+  if (more.open && !more.contains(event.target)) more.open = false;
   const button = event.target.closest('button[data-action]');
   if (button) {
     actions[button.dataset.action]?.(button);
@@ -373,7 +381,11 @@ document.addEventListener('click', (event) => {
   navigate(anchor.href);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+  if (event.key !== 'Escape') return;
+  if (more.open) {
+    more.open = false;
+    more.querySelector('summary').focus();
+  } else if (menu.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
     menu.focus();
   }
@@ -399,14 +411,16 @@ function updateConfigurator(form) {
         bundle.querySelector('img') || document.createElement('img');
       const url = asset(item.image);
       if (image.getAttribute('src') !== url) {
-        image.src = url;
+        image.decoding = 'async';
+        image.loading = 'lazy';
         image.alt = item.format + ' of Ubeba Natural Ube Powder';
+        image.src = url;
         bundle.replaceChildren(image);
       }
     }
     const details = main.querySelector('[data-details-link]');
     if (details)
-      details.href = productPath + '?weight=' + encodeURIComponent(weight);
+      details.href = publicPath(productPath) + '?weight=' + encodeURIComponent(weight);
   }
   if (form.dataset.form === 'gift') {
     const other = form.elements.amount.value === 'other';
@@ -552,12 +566,16 @@ window.addEventListener('ubeba:storage', () => {
   else updateHeader();
 });
 motionPreference.addEventListener('change', () => render());
+let progressFrame;
 window.addEventListener(
   'scroll',
   () => {
-    const maximum = document.documentElement.scrollHeight - window.innerHeight;
-    document.querySelector('.page-progress').style.transform =
-      'scaleX(' + (maximum > 0 ? window.scrollY / maximum : 0) + ')';
+    if (progressFrame) return;
+    progressFrame = requestAnimationFrame(() => {
+      progressFrame = 0;
+      const maximum = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.transform = 'scaleX(' + (maximum > 0 ? window.scrollY / maximum : 0) + ')';
+    });
   },
   { passive: true },
 );

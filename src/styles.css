@@ -144,13 +144,16 @@ svg {
 }
 
 /* Header */
+@font-face {
+  font-family: 'VAG Rounded Next';
+  src: local('VAG Rounded Next'), local('VAG Rounded Next Regular');
+  font-display: swap;
+}
 .site-header {
   position: sticky;
   top: 0;
   z-index: 12;
-  background: rgba(243, 232, 250, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #fffbf4;
   border-bottom: 1px solid var(--line);
 }
 .navigation {
@@ -171,31 +174,64 @@ svg {
 .footer-lead img {
   border-radius: 50%;
 }
-.brand-wordmark {
-  font-family: var(--rounded);
-  font-weight: 700;
-  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
-  letter-spacing: -0.025em;
-  line-height: 1;
-  color: var(--purple);
-}
 .navigation nav {
   display: flex;
-  gap: clamp(20px, 2.8vw, 44px);
+  gap: clamp(14px, 2vw, 29px);
   align-items: center;
 }
 .navigation nav a {
-  font-family: var(--rounded);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  position: relative;
-  font-size: 0.82rem;
-  font-weight: 750;
-  white-space: nowrap;
-  padding-block: 22px;
-  color: var(--purple-deep);
 }
-.navigation nav a::after,
+.navigation nav a,
+.nav-more summary {
+  font: 400 1.125rem/1.3 'VAG Rounded Next', 'League Spartan Variable', Arial, sans-serif;
+  white-space: nowrap;
+  padding-block: 14px;
+  color: var(--purple-deep);
+  transition: color 0.22s ease;
+}
+.navigation nav a:hover,
+.navigation nav a[aria-current],
+.nav-more summary:hover,
+.nav-more[open] summary {
+  color: #2e0740;
+}
+.nav-more {
+  position: relative;
+  border: 0;
+}
+.nav-more:last-child {
+  border-bottom: 0;
+}
+.nav-more summary {
+  list-style: none;
+  cursor: pointer;
+}
+.nav-more summary::-webkit-details-marker {
+  display: none;
+}
+.nav-more summary::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 3px 7px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.nav-more-links {
+  position: absolute;
+  inset: 100% 0 auto auto;
+  min-width: 145px;
+  background: #fffbf4;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+.nav-more-links a {
+  display: block;
+  padding-inline: 16px;
+}
 .text-link::after {
   content: '';
   position: absolute;
@@ -209,8 +245,6 @@ svg {
   transform-origin: left;
   transition: transform 0.22s ease;
 }
-.navigation nav a:hover::after,
-.navigation nav a[aria-current]::after,
 .text-link:hover::after {
   transform: scaleX(1);
 }
@@ -517,12 +551,6 @@ svg {
 .hero-visual.is-live .scene-mount:active {
   cursor: grabbing;
 }
-@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  .hero-visual:not(.is-fallback) .hero-poster,
-  .scene-stage:not(.is-fallback) .scene-poster {
-    display: none;
-  }
-}
 
 /* 4-Card Bento Qualities Strip */
 .qualities-band {
@@ -612,15 +640,6 @@ svg {
   align-items: start;
   margin-top: clamp(28px, 4vw, 48px);
 }
-@media (min-width: 761px) {
-  .ritual-layout {
-    min-height: calc(100svh + 520px);
-  }
-  .ritual-steps {
-    position: sticky;
-    top: 90px;
-  }
-}
 .ritual-visual {
   position: sticky;
   top: 90px;
@@ -640,8 +659,13 @@ svg {
   border-radius: 20px;
   background: radial-gradient(ellipse at 50% 48%, #ebd5f7, #d2b2e5);
 }
-.scene-stage[data-scene='latte'] {
+.ritual-video {
+  display: block;
+  width: 100%;
+  height: auto;
   aspect-ratio: 1.2;
+  object-fit: contain;
+  border-radius: 20px;
   background: #f1e5f5;
 }
 .scene-mount,
@@ -1777,37 +1801,15 @@ textarea {
 .ritual-steps .current-step {
   border-color: var(--purple);
 }
-.ritual .scene-poster {
-  transition:
-    opacity 0.35s ease,
-    transform 0.55s ease;
-}
-.ritual [data-step='1'] .scene-poster {
-  transform: scale(1.035);
-}
-.ritual [data-step='2'] .scene-poster {
-  transform: scale(1.072);
-}
-.ritual [data-step='3'] .scene-poster {
-  transform: scale(1.04);
-}
 .scene-mount:focus-visible {
   outline-offset: -5px;
 }
 @media (min-width: 761px) {
-  .ritual-visual .scene-stage {
+  .ritual-video {
     max-height: calc(100svh - 230px);
   }
 }
 
-@keyframes page-enter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 @keyframes gentle-float {
   0%,
   100% {
@@ -1818,9 +1820,6 @@ textarea {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .page-enter {
-    animation: page-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
   .feature-media .scene-stage {
     animation: gentle-float 5.5s ease-in-out infinite;
   }
@@ -1848,9 +1847,6 @@ textarea {
   }
   .navigation nav {
     gap: 14px;
-  }
-  .brand-wordmark {
-    display: none;
   }
   .feature,
   .home-story {
@@ -1890,10 +1886,6 @@ textarea {
     width: 38px;
     height: 38px;
   }
-  .brand-wordmark {
-    display: inline;
-    font-size: 1.35rem;
-  }
   .header-actions {
     gap: 7px;
   }
@@ -1913,7 +1905,7 @@ textarea {
     left: 0;
     right: 0;
     display: none;
-    background: var(--surface-card);
+    background: #fffbf4;
     padding: 7px 18px 17px;
     border-bottom: 1px solid var(--line);
     box-shadow: 0 9px 17px #32213d14;
@@ -1922,12 +1914,16 @@ textarea {
     display: grid;
     gap: 0;
   }
-  .navigation nav a {
+  .navigation nav a,
+  .nav-more summary {
     padding: 12px 4px;
     border-bottom: 1px solid var(--line);
   }
-  .navigation nav a::after {
-    display: none;
+  .nav-more-links {
+    position: static;
+    padding-inline: 14px;
+    border: 0;
+    box-shadow: none;
   }
   .navigation nav a[aria-current] {
     color: var(--accent);

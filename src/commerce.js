@@ -22,7 +22,7 @@ export function cartPage() {
             .map(
               (line) => `
       <article class="cart-line">
-        <div class="cart-photo">${line.gift ? icon('gift') : `<img src="${asset(variants[line.id]?.image || 'pouch.webp')}" alt="" width="90" height="92">`}</div>
+        <div class="cart-photo">${line.gift ? icon('gift') : `<img src="${asset(variants[line.id]?.image || 'pouch.webp')}" alt="" width="90" height="92" loading="lazy" decoding="async">`}</div>
         <div class="line-copy"><h2>${line.title}</h2><p>${line.subtitle}</p>
           <button type="button" class="text-link" data-action="remove" data-id="${line.id}">Remove<span class="sr-only"> ${line.subtitle}</span></button>
         </div>

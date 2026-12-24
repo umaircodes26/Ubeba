@@ -20,7 +20,7 @@ export const escapeHTML = (value) =>
         char
       ],
   );
-export const asset = (file) => '/assets/' + file;
+export const asset = (file) => import.meta.env.BASE_URL + 'assets/' + file;
 export const icon = (name) =>
   `<i data-lucide="${name}" aria-hidden="true"></i>`;
 export const photo = (name, alt, extra = '') =>
@@ -39,13 +39,23 @@ const navLinks = (links) =>
   links.map(([path, label]) => `<a href="${path}">${label}</a>`).join('');
 
 export function header() {
+  const primaryLinks = mainLinks.filter(([path]) => path !== '/our-story');
   return `<header class="site-header">
     <div class="navigation">
       <a class="brand" href="/" aria-label="Ubeba home">
-        <img src="${asset('logo.png')}" alt="" width="46" height="46">
-        <span class="brand-wordmark">UBEBA</span>
+        <img src="${asset('logo.png')}" alt="" width="56" height="56" decoding="async">
       </a>
-      <nav id="main-nav" aria-label="Main navigation">${navLinks(mainLinks)}</nav>
+      <nav id="main-nav" aria-label="Main navigation">
+        ${navLinks(primaryLinks)}
+        <details class="nav-more">
+          <summary>More</summary>
+          <div class="nav-more-links">${navLinks([
+            ['/our-story', 'Our Story'],
+            ['/faq', 'FAQs'],
+            ['/contact', 'Contact'],
+          ])}</div>
+        </details>
+      </nav>
       <div class="header-actions">
         <a class="account-link circle" href="/my-account" aria-label="My account">${icon('user-round')}</a>
         <a class="bag-link" href="/cart">${icon('shopping-bag')} <span>Cart</span> <span data-count>0</span></a>
@@ -146,9 +156,9 @@ export function homePage() {
     </div>
     <div class="ritual-layout wrap">
       <div class="ritual-visual">
-        ${stage('latte', 'recipe-latte.webp', 'Ubeba’s published ube latte recipe photograph')}
+        <video class="ritual-video" controls playsinline preload="none" width="720" height="600"
+          aria-label="How to make an iced ube latte" data-latte-video></video>
         <div class="ritual-controls" aria-label="Latte preparation steps">${ritual.map(([name], index) => `<button type="button" data-action="stage" data-step="${index}" aria-pressed="${index === 0}">${name}</button>`).join('')}</div>
-        <p class="scene-instructions">Drag the glass or use the arrow keys to rotate it.</p>
       </div>
       <div class="ritual-steps">${ritual
         .map(

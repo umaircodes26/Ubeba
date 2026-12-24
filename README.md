@@ -18,7 +18,7 @@ npm run build
 npm run preview
 ```
 
-The build generates `dist/`, including route-specific entry files for direct links on a static host. Serve it at the root of its domain and configure your host to use `404.html` for missing paths. Use HTTPS outside localhost.
+The build generates `dist/`, including route-specific entry files for direct links on a static host. Serve it at the root of its domain by default and configure your host to use `404.html` for missing paths. Set `UBEBA_BASE` to a path with leading and trailing slashes for a subdirectory deployment. The GitHub Pages workflow derives it from the Pages configuration.
 
 ## Browser tests
 
@@ -50,7 +50,8 @@ To restart the demo, clear the site data for the local URL. The app uses one loc
 - `src/routes.js` maps public pages, recipes and policy sources.
 - `src/views.js` and `src/commerce.js` contain reusable storefront views. `src/main.js` handles navigation, events and interaction state.
 - `src/published-content.json` contains the existing policy, FAQ and recipe text used by the views.
-- `src/motion.js` runs GSAP reveals and the scroll-driven latte sequence. Three.js renders the glass, ice, milk, ube and pouch. The latte uses separate optical passes to refract the studio, liquid and ice. Rendering pauses offscreen. Small screens, reduced-motion settings, data-saving devices and browsers without WebGL use the original photos and recipe step controls.
+- `src/motion.js` runs GSAP reveals and loads the Three.js glass and pouch scenes. The hero uses separate optical passes to refract the studio, liquid and ice. Rendering pauses offscreen. Small screens, reduced-motion settings, data-saving devices and browsers without WebGL use the original photos.
+- `src/latte-video.js` loads the silent, chaptered recipe video on approach and keeps the video download deferred until playback or chapter selection. The four scenes use animated photorealistic stills.
 - `public/assets/` contains local copies of Ubeba’s imagery and a pack-front texture prepared from the hero photograph. The underside and back of the 3D pouch are assessment approximations. Fonts come from local Fontsource packages.
 - `scripts/static-routes.mjs` writes the direct-link entries after the Vite build.
 - [WooCommerce migration plan](MIGRATION.md) covers staging, data mapping, limits and cost drivers.
@@ -67,5 +68,5 @@ The [MIDORI case study](https://glancesoul.com/en/concepts/midori/) and [live co
 
 The live site uses VAG Rounded Next for its navigation and branded display headings, League Spartan for editorial headings, Nunito Sans for much of its editorial copy, and Arial in parts of its store. The local project includes open-source League Spartan and Nunito Sans with their licences in `public/licenses/`. Arial uses the system font.
 
-The local VAG Rounded Next declaration uses an installed copy when the browser can see it. Otherwise the browser uses League Spartan. The standalone build needs a licensed webfont file to render VAG Rounded Next for every visitor. With a webfont licence for this deployment, add the supplied file to the project's font assets and use it as the URL source in the existing VAG Rounded Next declaration. [Wix font terms](https://support.wix.com/en/article/wix-editor-changing-your-text-font) · [Monotype webfont listing](https://www.myfonts.com/collections/vag-rounded-next-font-monotype-imaging/)
+The navigation uses an installed copy of VAG Rounded Next when available and falls back to the bundled League Spartan webfont. A licensed VAG Rounded Next webfont is needed to render that typeface for every visitor. [Wix font terms](https://support.wix.com/en/article/wix-editor-changing-your-text-font) · [Monotype webfont listing](https://www.myfonts.com/collections/vag-rounded-next-font-monotype-imaging/)
 

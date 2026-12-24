@@ -26,6 +26,7 @@ function spaPreviewFallback() {
 }
 
 export default defineConfig({
+  base: process.env.UBEBA_BASE || '/',
   appType: 'spa',
   plugins: [spaPreviewFallback()],
   build: {

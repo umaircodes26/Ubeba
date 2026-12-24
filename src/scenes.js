@@ -4,7 +4,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
-const smooth = (min, max, n) => THREE.MathUtils.smoothstep(n, min, max);
 
 function radialShadow(scene, glass) {
   const canvas = document.createElement('canvas');
@@ -121,7 +120,7 @@ function backTexture() {
 
 async function makePouch(renderer, root) {
   const front = await new THREE.TextureLoader().loadAsync(
-    '/assets/pouch-front.webp',
+    import.meta.env.BASE_URL + 'assets/pouch-front.webp',
   );
   const back = backTexture();
   for (const texture of [front, back]) {
@@ -214,8 +213,9 @@ function glassMaterial(capture) {
         float kicker = exp(-pow((reflection.x-.78)*16.0,2.0)-pow((reflection.y-.56)*1.85,2.0));
         float vertical = exp(-pow((reflection.x+.17)*40.0,2.0)-pow((reflection.y+.25)*1.4,2.0));
         float darkEdge = smoothstep(.26,.87,fresnel)*(.37+.23*base);
-        float internal = (softbox*.43 + kicker*.57 + vertical*.12 + lip*.14 + base*.07);
-        vec3 tint=vec3(.97,.94,.985);
+        float rim = lip*(.11 + fresnel*.25 + softbox*.28);
+        float internal = softbox*.46 + kicker*.57 + vertical*.12 + rim + base*(.022+.16*softbox);
+        vec3 tint=vec3(.99,.976,.996);
         vec3 color = refracted*tint*(1.0-darkEdge) + vec3(1.0,.97,1.0)*internal;
         gl_FragColor=vec4(color,1.0);
         #include <colorspace_fragment>
@@ -230,8 +230,8 @@ function studioBackdrop(scene, hero) {
     toneMapped: false,
     uniforms: {
       paper: { value: new THREE.Color(hero ? '#f6ebff' : '#f4e7f7') },
-      light: { value: new THREE.Color('#fff6ef') },
-      shade: { value: new THREE.Color('#d8bbdf') },
+      light: { value: new THREE.Color('#fffaf1') },
+      shade: { value: new THREE.Color('#c8a6d7') },
     },
     vertexShader: `
       varying vec2 studioPoint;
@@ -244,7 +244,7 @@ function studioBackdrop(scene, hero) {
       varying vec2 studioPoint;
       uniform vec3 paper, light, shade;
       void main() {
-        float key = exp(-length((studioPoint-vec2(-1.85,1.8))*vec2(.48,.39))*1.5);
+        float key = exp(-length((studioPoint-vec2(-2.1,2.2))*vec2(.36,.31)));
         float sweep = smoothstep(-1.6,3.4,studioPoint.x-studioPoint.y*.34);
         float heel = exp(-pow((studioPoint.y+1.53)*1.18,2.0))*.21;
         vec3 color = mix(mix(paper,shade,sweep*.51+heel),light,key*.66);
@@ -260,13 +260,10 @@ function studioBackdrop(scene, hero) {
 
 function milkMaterial() {
   const uniforms = {
-    lattePour: { value: 0 },
-    latteMix: { value: 0 },
     latteTime: { value: 0 },
-    latteStir: { value: 0 },
-    milkTone: { value: new THREE.Color('#fff8f0') },
-    ubeTone: { value: new THREE.Color('#9741ba') },
-    ubeDeep: { value: new THREE.Color('#4c1966') },
+    milkTone: { value: new THREE.Color('#f1e1f4') },
+    ubeTone: { value: new THREE.Color('#9551b1') },
+    ubeDeep: { value: new THREE.Color('#4e205f') },
   };
   const material = new THREE.MeshPhysicalMaterial({
     roughness: 0.3,
@@ -283,7 +280,7 @@ function milkMaterial() {
         '#include <common>',
         `#include <common>
         varying vec3 lattePoint;
-        uniform float latteTime, latteStir;`,
+        uniform float latteTime;`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -292,7 +289,7 @@ function milkMaterial() {
         float radial = length(position.xz);
         float wave = sin(radial * 17.0 - latteTime * 5.5) * .009
           + sin(position.x * 8.0 + position.z * 7.0 - latteTime * 3.1) * .005;
-        transformed.y += wave * latteStir * (1.0 - smoothstep(.58,.75,radial))
+        transformed.y += wave * .29 * (1.0 - smoothstep(.58,.75,radial))
           * smoothstep(.88, .98, position.y);`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -300,7 +297,7 @@ function milkMaterial() {
         '#include <common>',
         `#include <common>
         varying vec3 lattePoint;
-        uniform float lattePour, latteTime, latteMix;
+        uniform float latteTime;
         uniform vec3 milkTone, ubeTone, ubeDeep;
         ${materialNoise}`,
       )
@@ -311,26 +308,20 @@ function milkMaterial() {
         float theta = (1.0-q.y)*1.55 + latteTime*.18;
         mat2 twist=mat2(cos(theta),-sin(theta),sin(theta),cos(theta));
         q.xz=twist*q.xz;
-        vec3 p = q * vec3(5.2, 6.8, 5.2);
-        vec3 warp = vec3(latteFbm(p*.59+vec3(1.,-.19*latteTime,3.)),
-          latteFbm(p*.74+vec3(9.,-.12*latteTime,11.)),
-          latteFbm(p*.68+vec3(13.,-.16*latteTime,5.)));
-        float curl = latteFbm(p + 3.4*(warp-.5));
+        vec3 p = q * vec3(4.5, 6.2, 4.5);
+        vec3 warp = vec3(latteNoise(p*.59+vec3(1.,0.,3.)),
+          latteNoise(p*.74+vec3(9.,0.,11.)),
+          latteNoise(p*.68+vec3(13.,0.,5.)));
+        float curl = latteFbm(p + 2.9*(warp-.5));
         float ribbon = smoothstep(.41,.69,curl);
-        float front = q.y+(warp.x-.48)*.64+(ribbon-.45)*.26;
-        float concentrated = smoothstep(.87-.54*lattePour,.99-.49*lattePour,front);
-        float veins = smoothstep(.57,.65,curl + sin(p.y*1.9 + warp.z*8.)*.061);
-        float diluted = .58 + .21*ribbon + .16*smoothstep(.0,.9,q.y);
-        float purple = lattePour*mix(
-          clamp(concentrated*(.81 + .16*ribbon) + veins*.22*smoothstep(.11,.75,front),0.,1.),
-          diluted, latteMix);
-        vec3 ube = mix(ubeTone, ubeDeep, smoothstep(.32,.78,warp.y)*.59);
-        diffuseColor.rgb *= mix(milkTone, ube, purple);`,
+        float lighter = smoothstep(.21,1.03,q.y + (ribbon-.5)*.58);
+        vec3 ube = mix(ubeTone, ubeDeep, .35*(1.-lighter) + .23*warp.y);
+        diffuseColor.rgb *= mix(ube, milkTone, .14 + .64*lighter);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * (.13 + .13 * (1.0 - lattePour));`,
+        totalEmissiveRadiance += diffuseColor.rgb * .11;`,
       );
   };
   return { material, uniforms };
@@ -409,7 +400,7 @@ function iceMaterial(capture) {
 }
 
 function condensation(root) {
-  const count = 156;
+  const count = 210;
   const mesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 7, 5),
     new THREE.MeshPhysicalMaterial({
@@ -430,7 +421,7 @@ function condensation(root) {
     const random = Math.sin(i * 12.9898 + 5.7) * 43758.5453;
     const height = -0.98 + (random - Math.floor(random)) * 1.89;
     const radius = 0.708 + (height + 1.18) * 0.056;
-    const size = 0.004 + Math.pow((i * 0.29823) % 1, 3) * 0.018;
+    const size = 0.003 + Math.pow((i * 0.29823) % 1, 4) * 0.021;
     drop.position.set(
       Math.sin(angle) * radius,
       height,
@@ -445,30 +436,7 @@ function condensation(root) {
   root.add(mesh);
 }
 
-function makeStream(color, x, z) {
-  const points = Array.from({ length: 11 }, (_, i) => {
-    const t = i / 10;
-    return new THREE.Vector3(
-      0.37 * t * t + 0.028 * Math.sin(t * 5),
-      t,
-      -0.15 * t * t,
-    );
-  });
-  const mesh = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(points),
-      36,
-      0.032,
-      10,
-      false,
-    ),
-    new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, clearcoat: 0.52 }),
-  );
-  mesh.position.set(x, 0, z);
-  return mesh;
-}
-
-function makeLatte(root, hero, capture, iceCapture) {
+function makeLatte(root, capture, iceCapture) {
   const glassOptics = glassMaterial(capture);
   // The closed lathe profile includes the inside wall, rolled lip and thick heel.
   const glass = new THREE.Mesh(
@@ -560,57 +528,15 @@ function makeLatte(root, hero, capture, iceCapture) {
     return mesh;
   });
   condensation(root);
-  const milkStream = makeStream('#fff0e0', 0.12, 0.04);
-  const ubeStream = makeStream('#621d82', -0.21, 0.04);
-  root.add(milkStream, ubeStream);
-
-  const animate = (progress, time) => {
-    const fill = smooth(0.18, 0.96, progress);
-    const pour = smooth(1.12, 1.96, progress);
-    const mix = smooth(2.09, 2.96, progress) * (hero ? 0.27 : 0.86);
-    const surface = lerp(-1.23, 0.84, fill);
-    const milkFlow =
-      smooth(0.1, 0.32, progress) * (1 - smooth(0.8, 1.0, progress));
-    const ubeFlow =
-      smooth(1.06, 1.31, progress) * (1 - smooth(1.81, 2.04, progress));
-    const stir = smooth(2, 2.28, progress) * (1 - smooth(2.79, 3.02, progress));
-    drink.visible = fill > 0.008;
-    drink.scale.y = Math.max(0.025, surface + 1.243);
-    drink.scale.x = drink.scale.z = lerp(0.865, 1, fill);
-    milk.uniforms.latteTime.value = time + progress * 1.2;
-    milk.uniforms.lattePour.value = pour;
-    milk.uniforms.latteMix.value = mix;
-    milk.uniforms.latteStir.value =
-      0.18 + 0.62 * Math.max(milkFlow, ubeFlow, stir);
-    for (let i = 0; i < cubes.length; i++) {
-      const cube = cubes[i];
-      const [x, y, z] = positions[i];
-      const resting =
-        i === 2 ? -0.69 : i === 3 ? -0.76 : -1.0 + (i % 3) * 0.065;
-      const start = i * 0.114;
-      const intro = hero ? 1 : smooth(start, start + 0.49, time);
-      const dropHeight = 1.56 + (i % 2) * 0.12;
-      cube.visible = hero || time >= start || fill > 0.02;
-      const buoyant =
-        surface + y - 0.1 + Math.sin(time * 1.22 + i * 1.56) * 0.016;
-      const settle = lerp(dropHeight, resting, intro);
-      const lift = smooth(0.12, 0.79, fill);
-      cube.position.set(x, lerp(settle, buoyant, lift), z);
-      cube.rotation.z =
-        0.57 -
-        i * 0.37 +
-        0.23 * (1 - intro) +
-        Math.sin(time * 0.91 + i) * 0.024;
-    }
-    for (const [stream, flow, phase] of [
-      [milkStream, milkFlow, 0],
-      [ubeStream, ubeFlow, 1],
-    ]) {
-      stream.visible = !hero && flow > 0.01;
-      stream.position.y = surface - 0.013;
-      stream.scale.set(0.55 + flow * 0.45, 2.06 - surface, 0.56 + flow * 0.44);
-      stream.rotation.y = -0.16 + Math.sin(time * 4.1 + phase) * 0.11;
-    }
+  const surface = 0.80;
+  drink.scale.y = surface - drink.position.y;
+  const animate = (_, time) => {
+    milk.uniforms.latteTime.value = time * 0.58;
+    cubes.forEach((cube, index) => {
+      const [x, y, z] = positions[index];
+      const bob = Math.sin(time * 1.22 + index * 1.56) * 0.012;
+      cube.position.set(x, surface + y - 0.1 + bob, z);
+    });
   };
   return { animate, glass, glassOptics, iceGroup, ice };
 }
@@ -633,7 +559,7 @@ export async function mountScene(element, kind) {
     alpha: true,
     antialias: true,
   });
-  const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+  const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
   renderer.setPixelRatio(ratio);
   renderer.transmissionResolutionScale = 0.78;
   renderer.setClearColor(0x000000, 0);
@@ -677,7 +603,6 @@ export async function mountScene(element, kind) {
   const capture = pouch
     ? null
     : new THREE.WebGLRenderTarget(1, 1, {
-        samples: 2,
         type: THREE.HalfFloatType,
       });
   const iceCapture = pouch
@@ -688,7 +613,7 @@ export async function mountScene(element, kind) {
   try {
     if (pouch) animateModel = await makePouch(renderer, root);
     else {
-      latte = makeLatte(root, hero, capture, iceCapture);
+      latte = makeLatte(root, capture, iceCapture);
       animateModel = latte.animate;
     }
   } catch (error) {
@@ -702,8 +627,8 @@ export async function mountScene(element, kind) {
   const camera = new THREE.PerspectiveCamera(hero ? 30 : 32, 1, 0.1, 30);
   camera.position.set(
     0,
-    hero ? 1.8 : pouch ? 1.1 : 1.72,
-    hero ? 6.7 : pouch ? 6.1 : 6.7,
+    hero ? 1.96 : pouch ? 1.1 : 1.72,
+    hero ? 6.48 : pouch ? 6.1 : 6.7,
   );
   camera.lookAt(0, hero ? 0.13 : pouch ? 0 : 0.17, 0);
   const resize = () => {
@@ -728,7 +653,7 @@ export async function mountScene(element, kind) {
   resize();
 
   let frame = 0,
-    targetProgress = hero ? 3 : 0,
+    targetProgress = 0,
     progress = targetProgress,
     elapsed = 0,
     last = 0,
@@ -775,6 +700,10 @@ export async function mountScene(element, kind) {
       last = 0;
       return;
     }
+    if (hero && !pointer && last && now - last < 30) {
+      resume();
+      return;
+    }
     const delta = last ? Math.min(0.2, (now - last) * 0.001) : 0;
     last = now;
     elapsed += delta;
@@ -788,20 +717,17 @@ export async function mountScene(element, kind) {
       ease,
     );
     root.rotation.set(
-      (pouch ? -0.075 : hero ? -0.045 : 0) + cameraY,
+      (pouch ? -0.075 : 0) + cameraY,
       (pouch ? -0.27 : hero ? -0.18 : -0.06) +
         Math.sin(elapsed * 0.56) * (pouch ? 0.14 : 0.1) +
         cameraX +
         sceneSpin +
         (hero ? 0 : progress * 0.1),
-      (pouch ? -0.1 : hero ? -0.1 : 0) +
-        Math.sin(elapsed * 0.73) * (pouch ? 0.032 : hero ? 0.026 : 0),
+      pouch ? -0.1 + Math.sin(elapsed * 0.73) * 0.032 : 0,
     );
     root.position.y = pouch
       ? 0.05 + Math.sin(elapsed * 1.13) * 0.075
-      : hero
-        ? Math.sin(elapsed * 1.07) * 0.04
-        : 0;
+      : 0;
     animateModel(progress, elapsed * (hero ? 0.69 : 1));
     if (latte) {
       latte.glass.visible = false;
